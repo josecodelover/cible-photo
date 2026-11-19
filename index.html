@@ -42,6 +42,8 @@
 
   /* Analyse */
   .msg { font-size: .88rem; background: #fff7d6; border-radius: 10px; padding: 8px 10px; }
+  .msg.err { background: #ffd9d9; color: #7a0000; font-weight: 600; }
+  .msg.busy { background: #dbeaff; }
   .cvwrap { margin: 0 -14px; background: #111; }
   canvas#cv, canvas#zcv { display: block; width: 100%; height: min(60vh, 140vw); touch-action: none; }
   .qual { border-radius: 10px; padding: 9px 11px; margin-bottom: 10px; font-size: .86rem; line-height: 1.35; }
@@ -1691,24 +1693,33 @@ function renderZoom() {
   const cv = $("#zcv"), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(cv.clientWidth * dpr); cv.height = Math.round(cv.clientHeight * dpr); Z.cv = cv;
   cv.onpointerup = e => {
-    if (Z.stage === "done") return;
+    if (Z.stage === "done" || Z.stage === "busy") return;
     const r = cv.getBoundingClientRect(), V = zoomView(), x = (e.clientX - r.left - V.ox) / V.s, y = (e.clientY - r.top - V.oy) / V.s;
     if (x < 0 || y < 0 || x >= Z.photo.width || y >= Z.photo.height) return;
-    $("#zmsg").textContent = "Mesure en cours…";
+    // le doigt est marqué tout de suite (zone de recherche en pointillé) : sur téléphone la mesure prend quelques secondes
+    Z.tap = { x, y, r: 36 / V.s }; Z.stage = "busy"; Z.res = null; zoomPanel(); drawZoom();
     setTimeout(() => {
       // recherche du tube jusqu'à 36 px d'écran autour du doigt
       try { zoomAnalyse(x, y, 36 / V.s); } catch (err) { console.error(err); Z.stage = "fail"; Z.msg = "La mesure a échoué sur cette photo."; }
+      if (Z.stage === "busy") { Z.stage = "fail"; Z.msg = Z.msg || "La mesure a échoué sur cette photo."; }
       zoomPanel(); drawZoom();
-    }, 30);
+      if (Z.stage === "fail" && navigator.vibrate) try { navigator.vibrate(120); } catch {}
+    }, 60);
   };
   zoomPanel(); drawZoom();
 }
 function zoomPanel() {
   const n = Z.i + 1, R = Z.res;
-  $("#zmsg").textContent = Z.stage === "tap" ? `Touchez le tube de la flèche n° ${n} (ou juste à côté), près de l'endroit où il entre dans la cible.` : Z.stage === "fail" ? Z.msg : R.text;
-  $("#zpanel").innerHTML = (Z.stage === "done" ? `<div class="hint" style="margin:10px 0">Cercle rose : le tube à son entrée dans la cible. Trait vert : le cordon repéré. Si l'un des deux est mal placé, désignez le tube à nouveau ou refaites la photo.</div>
+  const zm = $("#zmsg");
+  zm.className = "msg" + (Z.stage === "fail" ? " err" : Z.stage === "busy" ? " busy" : "");
+  zm.textContent = Z.stage === "tap" ? `Touchez le tube de la flèche n° ${n} (ou juste à côté), près de l'endroit où il entre dans la cible.`
+    : Z.stage === "busy" ? "Mesure en cours… (quelques secondes)"
+    : Z.stage === "fail" ? "✗ " + Z.msg + " Vous pouvez toucher le tube à un autre endroit, plus près de la cible."
+    : R.text;
+  $("#zpanel").innerHTML = Z.stage === "busy" ? "" : (Z.stage === "done" ? `<div class="hint" style="margin:10px 0">Cercle rose : le tube à son entrée dans la cible. Trait vert : le cordon repéré. Si l'un des deux est mal placé, désignez le tube à nouveau ou refaites la photo.</div>
       <button class="btn" id="zOk">Retenir ${R.val} pour la flèche n° ${n}</button>` : "")
-    + `<div class="row" style="margin-top:10px">${Z.stage !== "tap" ? `<button class="btn sec sm" id="zTap">Désigner le tube</button>` : ""}<button class="btn sec sm" id="zNew">Autre photo</button><button class="btn sec sm" id="zNo">Annuler</button></div>`;
+    + `<div class="row" style="margin-top:10px">${Z.stage === "done" ? `<button class="btn sec sm" id="zTap">Désigner le tube</button>` : ""}<button class="btn sec sm" id="zNew">Autre photo</button><button class="btn sec sm" id="zNo">Annuler</button></div>`;
+  if (Z.stage === "busy") return;
   if ($("#zOk")) $("#zOk").onclick = () => { const h = A.hits[Z.i]; h.rz = R.r; h.rzTol = R.tol; h.ov = null; h.unsure = false; A.sel = Z.i; leaveZoom(); };
   if ($("#zTap")) $("#zTap").onclick = () => { Z.stage = "tap"; Z.res = null; zoomPanel(); drawZoom(); };
   $("#zNew").onclick = () => askZoom(Z.i);
@@ -1718,6 +1729,12 @@ function drawZoom() {
   const cv = Z.cv, g = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, V = zoomView(), px = 1 / V.s, R = Z.res;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#111"; g.fillRect(0, 0, cv.width, cv.height);
   g.setTransform(dpr * V.s, 0, 0, dpr * V.s, dpr * V.ox, dpr * V.oy); g.drawImage(Z.photo, 0, 0);
+  if ((Z.stage === "busy" || Z.stage === "fail") && Z.tap) {   // l'endroit touché et la zone où le tube a été cherché
+    const T = Z.tap, col = Z.stage === "fail" ? "#ff3b3b" : "#2f8cff";
+    g.setLineDash([6 * px, 5 * px]); g.beginPath(); g.arc(T.x, T.y, T.r, 0, 7); g.lineWidth = 4 * px; g.strokeStyle = "rgba(0,0,0,.55)"; g.stroke();
+    g.lineWidth = 2 * px; g.strokeStyle = col; g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(T.x, T.y, 4 * px, 0, 7); g.fillStyle = col; g.fill();
+  }
   if (Z.stage !== "done" || !R) return;
   g.beginPath();                                   // le cordon, tel qu'il a été repéré de part et d'autre du tube
   for (let j = 0; j <= 40; j++) {

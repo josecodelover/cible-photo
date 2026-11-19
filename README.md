@@ -22,6 +22,8 @@ En 1.3.3, avec quatre autres volées en pleine résolution : l'affinage du bout,
 
 En 1.3.4, avec six volées tirées en extérieur en fin de journée (18 novembre 2026, soleil rasant, photos prises de plus loin) : l'écart est maintenant compté en centièmes d'anneau, faux au-delà de 35. Sur 40 flèches dont la pointe est visible, 13 fausses au lieu de 18, écart médian 23 centièmes. Trois corrections : le contour d'un spot n'est plus déformé par les impacts groupés au bord du jaune ; un spot introuvable est recalé sur ses anneaux de couleur, et non plus seulement copié de ses voisins ; le côté empenné d'une flèche, quand il est net, l'emporte sur la perspective pour savoir quel bout est planté. Restent fausses : des pointes dans une ombre de soleil profonde (le tube reflète le jaune et l'ombre est plus nette que lui), des trous collés à la pointe, des flèches vues presque de face, et une volée où deux flèches se disputent le même spot.
 
+En 1.3.5, le gros plan montre ce qu'il fait : l'endroit touché et la zone où le tube est cherché sont marqués pendant la mesure (quelques secondes sur téléphone), et un échec s'affiche en rouge, avec sa raison, sur la photo. Avant, seul le texte du bandeau changeait, et l'archer avait l'impression que rien ne se passait. La mesure elle-même n'a pas encore été vérifiée sur de vrais gros plans : sur des gros plans simulés (photos d'ensemble recadrées), elle échoue souvent.
+
 Sur le banc d'essai simulé (60 scènes par blason, `outils/banc-essai.js`) :
 
 | | Trispot | Blason complet |
